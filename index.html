@@ -1,0 +1,578 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MaD-WAM: Unified Masked Discrete World-Action Modeling</title>
+<style>
+  :root {
+    --bg: #fbfaf7; --card: #ffffff; --ink: #152033; --muted: #5b6676; --line: #e4e2dc;
+    --navy: #142650; --blue: #215f9a; --blue-soft: #e7f0f8; --orange: #e8872a; --teal: #548d83; --gray: #9099a5;
+    --radius: 14px;
+    --serif: "Iowan Old Style", "Charter", "Palatino Linotype", Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f141c; --card: #171e29; --ink: #e8ecf2; --muted: #9aa6b5; --line: #263040;
+      --navy: #cfe0f5; --blue: #5fa3de; --blue-soft: #1b2a3c; --gray: #7f8a98;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 17px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 clamp(16px, 2.5vw, 40px); }
+  @media (min-width: 1024px) { .wrap { width: 88%; } }
+  .narrow { max-width: 760px; }
+
+  nav { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; gap: 20px; min-height: 50px; }
+  nav .brand { font-family: var(--serif); font-weight: 700; color: var(--navy); font-size: 18px; }
+  nav a.link { color: var(--muted); font-size: 15px; }
+  nav a.link:hover { color: var(--ink); text-decoration: none; }
+
+  header.hero { padding: 38px 0 28px; text-align: center; scroll-margin-top: 50px; }
+  .eyebrow { font-size: 12.5px; letter-spacing: .14em; text-transform: uppercase; color: var(--blue); font-weight: 600; }
+  h1 { font-family: var(--serif); font-weight: 700; color: var(--navy); font-size: clamp(1.52rem, 3.76vw, 2.5rem); line-height: 1.08; margin: 14px auto 10px; letter-spacing: -.01em; }
+  .hero h1 { max-width: 860px; text-wrap: balance; }
+  .authors { color: var(--muted); margin-top: 12px; font-size: clamp(16px, 1.5vw, 19px); }
+  .authors small { color: var(--muted); font-size: 14px; }
+  .authors b { color: var(--ink); font-weight: 600; }
+  .author-name { white-space: nowrap; }
+  .authors a { text-underline-offset: .17em; }
+  .affiliations { display: flex; justify-content: center; align-items: center; gap: 26px; max-width: 520px; margin: 12px auto 2px; padding: 8px 12px; }
+  .affiliations a { display: grid; place-items: center; min-width: 0; }
+  .affiliations img { display: block; height: auto; max-width: 100%; }
+  .affiliation-stanford img { width: 140px; }
+  .affiliation-sail img { width: 119px; mix-blend-mode: multiply; }
+  .affiliation-svl img { width: 56px; }
+  .affiliation-stai img { width: 74px; mix-blend-mode: multiply; }
+  @media (prefers-color-scheme: dark) {
+    .affiliations { background: #fff; border-radius: 8px; }
+  }
+  .hero-summary { max-width: 730px; margin: 12px auto 0; text-wrap: balance; }
+  .btns { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 16px; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: 999px; background: var(--navy); color: var(--bg); font-size: 15px; font-weight: 600; border: 1px solid var(--navy); }
+  .paper-link { justify-content: center; min-width: 126px; min-height: 46px; gap: 10px; padding: 8px 22px; background: #22241f; border-color: #22241f; color: white; font-size: 16px; font-weight: 500; line-height: 1.2; }
+  .paper-link img { filter: brightness(0) invert(1); }
+  .paper-link:hover { background: #383b33; text-decoration: none; }
+  .paper-link:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+  .btn.ghost { background: transparent; color: var(--navy); }
+  .btn[aria-disabled="true"] { opacity: .45; cursor: not-allowed; }
+  .btn small { font-weight: 400; opacity: .8; }
+
+  section { padding: 42px 0; border-top: 1px solid var(--line); scroll-margin-top: 66px; }
+  section.flush { border-top: 0; padding-top: 8px; }
+  h2 { font-family: var(--serif); color: var(--navy); font-size: clamp(1.6rem, 3vw, 2.1rem); line-height: 1.2; margin: 6px 0 14px; }
+  h3 { font-size: 1.08rem; margin: 0 0 6px; color: var(--ink); }
+  h4 { font-size: 1rem; margin: 0 0 8px; }
+  p { margin: 0 0 14px; }
+  .lede { font-size: 1.12rem; color: var(--ink); }
+  .muted { color: var(--muted); }
+  .small { font-size: 14px; }
+
+  figure { margin: 22px 0 0; }
+  .figcard { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .figcard img { display: block; width: 100%; height: auto; }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 10px; }
+  .teaser { max-width: 960px; margin-inline: auto; }
+  .teaser-mobile { display: none; }
+
+
+  .modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 20px; }
+  .mode { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .mode p { font-size: 14.5px; color: var(--muted); margin: 6px 0 0; }
+
+  .seg { display: inline-flex; background: var(--blue-soft); border-radius: 10px; padding: 3px; flex-wrap: wrap; }
+  .seg button { border: 0; background: transparent; color: var(--ink); font: inherit; font-size: 14.5px; padding: 6px 13px; border-radius: 8px; cursor: pointer; }
+  .seg button[aria-pressed="true"] { background: var(--card); color: var(--blue); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
+  .demo-top { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+  .pill { border: 1px solid var(--line); background: var(--card); color: var(--ink); font: inherit; font-size: 14.5px; padding: 6px 14px; border-radius: 999px; cursor: pointer; }
+
+  /* results */
+  .sim-rollouts { display: grid; grid-template-columns: minmax(0, 2.45fr) minmax(0, 1fr); gap: 18px; }
+  .sim-rollouts figure { min-width: 0; margin: 0; }
+  .sim-rollouts video { display: block; width: 100%; height: auto; }
+  @media (max-width: 660px) { .sim-rollouts { grid-template-columns: 1fr; } }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 18px; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+  .demo-card { margin: 0; min-width: 0; }
+  .demo-card h3 { margin-bottom: 8px; }
+  .demo-card video, .clip-pair video { display: block; width: 100%; height: auto; border-radius: 8px; background: #fff; }
+  .demo-card figcaption { margin-bottom: 0; }
+  .demo-card p { margin: 8px 0 0; }
+  .demo-meta { display: flex; gap: 6px 16px; align-items: baseline; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+  .demo-meta strong { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .demo-speed { margin-inline-start: auto; }
+  .clip-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .clip-pair figure { margin: 0; min-width: 0; }
+  .clip-pair figcaption { font-size: 13px; margin-top: 4px; }
+  .fd-grid { display: grid; grid-template-columns: minmax(0, 1.43fr) minmax(0, 1fr); align-items: start; gap: 18px; margin: 16px 0; }
+  .fd-grid .demo-card video { border: 1px solid #e4e2dc; }
+  .result-block { scroll-margin-top: 66px; }
+  .result-block + .result-block { margin-top: 32px; padding-top: 26px; border-top: 1px solid var(--line); }
+  .result-block > h3 { font-size: clamp(1.15rem, 2vw, 1.35rem); }
+  .result-tables { margin-top: 18px; }
+  .result-block > p { max-width: 760px; }
+  .highlights { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin: 16px 0; }
+  .highlights p { border-inline-start: 2px solid var(--blue); margin: 0; padding: 2px 0 2px 12px; color: var(--muted); font-size: 15px; }
+  .highlights strong { display: block; color: var(--navy); font-size: 21px; line-height: 1.25; font-variant-numeric: tabular-nums; }
+  details { margin-top: 14px; }
+  details summary { cursor: pointer; color: var(--blue); font-size: 15px; font-weight: 600; width: fit-content; }
+  details[open] > summary { margin-bottom: 12px; }
+  @media (min-width: 861px) {
+    .id-tables { row-gap: 0; }
+    .id-tables > .panel { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
+    .id-tables .tablewrap { align-self: end; }
+  }
+  .panel h3 { margin-bottom: 2px; }
+  .panel .cap { color: var(--muted); font-size: 13.5px; margin: 0 0 12px; }
+  .bars { display: grid; gap: 7px; }
+  .bar { display: grid; grid-template-columns: minmax(104px, 38%) 1fr 54px; gap: 10px; align-items: center; font-size: 14px; }
+  .bar .name { color: var(--ink); line-height: 1.25; }
+  .bar .track { height: 14px; background: color-mix(in srgb, var(--gray) 16%, transparent); border-radius: 4px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--gray); border-radius: 4px; }
+  .bar .val { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .bar.ours .name, .bar.ours .val { font-weight: 700; color: var(--blue); }
+  .bar.ours .fill { background: var(--blue); }
+  .bar.oracle .fill { background: repeating-linear-gradient(45deg, var(--gray) 0 3px, transparent 3px 6px); }
+  .bar.oracle .name { font-style: italic; color: var(--muted); }
+  .tablewrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; font-variant-numeric: tabular-nums; }
+  th, td { padding: 7px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { color: var(--muted); font-weight: 600; font-size: 13px; border-bottom: 1.5px solid var(--ink); }
+  tr.ours td { font-weight: 700; color: var(--blue); background: var(--blue-soft); }
+  tr.dd td { background: color-mix(in srgb, var(--gray) 9%, transparent); }
+  tr.ours.dd td { background: var(--blue-soft); }
+  td .se { font-weight: 400; font-size: 12px; color: var(--muted); }
+  td.best { font-weight: 700; }
+  .note { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+
+  #async figure, #async .panel { max-width: 860px; margin-inline: auto; }
+  #async .panel .cap, #async .panel .note { font-size: 16px; }
+  #async .readout div, #async #budget button { font-size: 17px; }
+  #async .readout b { font-size: 22px; }
+  .rtc-axis-label { text-align: center; margin: 0 0 12px; color: var(--ink); font-size: 17px; }
+  .delay-control { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; align-items: center; color: var(--muted); font-size: 14px; }
+  .delay-control select { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px; font: inherit; }
+  .chartbox { position: relative; }
+  .chart svg { display: block; width: 100%; height: auto; }
+  .readout { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
+  .readout div { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 13px; color: var(--muted); }
+  .readout b { display: block; font-size: 1.2rem; color: var(--ink); font-variant-numeric: tabular-nums; }
+  .swatch { display: inline-block; width: 18px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 6px; }
+  .swatch.dash { border-top-style: dashed; }
+
+
+  pre { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; overflow-x: auto; font-family: var(--mono); font-size: 13.5px; line-height: 1.5; margin: 0; }
+  .bibhead { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  footer { border-top: 1px solid var(--line); padding: 28px 0 60px; color: var(--muted); font-size: 14px; text-align: center; }
+
+  .full-figure { display: block; cursor: zoom-in; }
+  .panel, .mode, .sim-rollouts figure { min-width: 0; }
+  @media (min-width: 1024px) {
+    figcaption, .bar, table, .seg button, .pill, .mode p { font-size: 16px; }
+    .panel .cap, .note, .readout div, thead th { font-size: 15px; }
+    td .se { font-size: 14px; }
+  }
+  @media (max-width: 860px) {
+    .grid2, .fd-grid { grid-template-columns: minmax(0, 1fr); }
+    .readout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .fd-grid .demo-card:last-child { max-width: 540px; }
+  }
+  @media (max-width: 580px) {
+    nav .wrap { justify-content: space-between; gap: 7px; }
+    nav .brand { font-size: 15px; }
+    nav a.link { font-size: 12.5px; }
+    header.hero { padding-top: 24px; }
+    header .hero-summary { font-size: 16px; }
+    .affiliations { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 16px; max-width: 295px; }
+    .affiliation-svl img { width: 50px; }
+    .affiliation-stai img { width: 66px; }
+    .teaser > .figcard { display: none; }
+    .teaser-mobile { display: grid; gap: 8px; }
+    .teaser-slice { display: block; overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+    .teaser-slice img { display: block; width: 232.55%; height: auto; max-width: none; }
+    .teaser-slice + .teaser-slice img { width: 175.44%; margin-inline-start: -75.44%; }
+    .modes { grid-template-columns: minmax(0, 1fr); }
+    .clip-pair { grid-template-columns: minmax(0, 1fr); }
+    .panel { padding: 13px; }
+    .highlights p { font-size: 13px; }
+    .highlights strong { font-size: 17px; }
+    #async .readout div, #async #budget button { font-size: 14px; }
+    .rtc-axis-label { font-size: 14px; }
+  }
+  @media (prefers-reduced-motion: reduce) { .t { transition: none; } html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="brand" href="#abstract">MaD-WAM</a>
+    <a class="link" href="#realworld">Real robot</a>
+    <a class="link" href="#results">Results</a>
+    <a class="link" href="#async">RTC</a>
+    <a class="link" href="#method">Method</a>
+    <a class="link" href="#bibtex">Cite</a>
+  </div>
+</nav>
+
+<header class="hero" id="abstract">
+  <div class="wrap">
+    <h1>MaD-WAM: Unified Masked Discrete World-Action Modeling</h1>
+    <div class="authors">
+      <b><span class="author-name"><a href="https://heng14.github.io/" target="_blank" rel="noopener">Heng Yu</a><sup>*</sup></span>,
+        <span class="author-name"><span style="color: var(--blue)">Alan Zhang</span><sup>*</sup></span>,
+        <a class="author-name" href="https://davidyuan.space/" target="_blank" rel="noopener">David D. Yuan</a>,
+        <a class="author-name" href="https://juzezhang.github.io/" target="_blank" rel="noopener">Juze Zhang</a>,
+        <a class="author-name" href="https://stanford.edu/~eadeli/" target="_blank" rel="noopener">Ehsan Adeli</a>
+      </b><br><small>* Equal contribution</small>
+    </div>
+    <div class="affiliations" role="group" aria-label="Affiliations">
+      <a class="affiliation-stanford" href="https://www.stanford.edu/" target="_blank" rel="noopener"><img src="assets/stanford-university-wordmark.png" width="426" height="91" alt="Stanford University"></a>
+      <a class="affiliation-sail" href="https://ai.stanford.edu/" target="_blank" rel="noopener"><img src="assets/stanford-ai-lab.jpg" width="468" height="216" alt="Stanford Artificial Intelligence Laboratory (SAIL)"></a>
+      <a class="affiliation-svl" href="https://svl.stanford.edu/" target="_blank" rel="noopener"><img src="assets/stanford-vision-and-learning-lab-logo.png" width="630" height="630" alt="Stanford Vision and Learning Lab (SVL)"></a>
+      <a class="affiliation-stai" href="https://stai.stanford.edu/" target="_blank" rel="noopener"><img src="assets/stanford-translational-ai-lab-logo.png" width="690" height="580" alt="Stanford Translational AI (STAI) Lab"></a>
+    </div>
+    <p class="hero-summary">One model predicts what actions will do, infers actions from video, and generates both for robot control.</p>
+    <div class="btns">
+      <a class="btn paper-link" href="https://arxiv.org/abs/2612.07090" aria-label="Paper on arXiv"><img src="data:image/svg+xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIiBlbmNvZGluZz0iVVRGLTgiIHN0YW5kYWxvbmU9Im5vIj8+CjxzdmcKICAgc29kaXBvZGk6ZG9jbmFtZT0iYXJ4aXYuc3ZnIgogICBpbmtzY2FwZTp2ZXJzaW9uPSIxLjIuMiAoMToxLjIuMisyMDIyMTIwNTE1NTArYjBhODQ4NjU0MSkiCiAgIGlkPSJzdmc4IgogICB2ZXJzaW9uPSIxLjEiCiAgIHZpZXdCb3g9IjAgMCA0NDggNTEyIgogICBoZWlnaHQ9IjUxMiIKICAgd2lkdGg9IjQ0OCIKICAgeG1sbnM6aW5rc2NhcGU9Imh0dHA6Ly93d3cuaW5rc2NhcGUub3JnL25hbWVzcGFjZXMvaW5rc2NhcGUiCiAgIHhtbG5zOnNvZGlwb2RpPSJodHRwOi8vc29kaXBvZGkuc291cmNlZm9yZ2UubmV0L0RURC9zb2RpcG9kaS0wLmR0ZCIKICAgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogICB4bWxuczpzdmc9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIgogICB4bWxuczpyZGY9Imh0dHA6Ly93d3cudzMub3JnLzE5OTkvMDIvMjItcmRmLXN5bnRheC1ucyMiCiAgIHhtbG5zOmNjPSJodHRwOi8vY3JlYXRpdmVjb21tb25zLm9yZy9ucyMiCiAgIHhtbG5zOmRjPSJodHRwOi8vcHVybC5vcmcvZGMvZWxlbWVudHMvMS4xLyI+CiAgPHRpdGxlCiAgICAgaWQ9InRpdGxlODMzIj5hclhpdjwvdGl0bGU+CiAgPGRlZnMKICAgICBpZD0iZGVmczIiIC8+CiAgPHNvZGlwb2RpOm5hbWVkdmlldwogICAgIGlua3NjYXBlOndpbmRvdy1tYXhpbWl6ZWQ9IjEiCiAgICAgaW5rc2NhcGU6d2luZG93LXk9IjAiCiAgICAgaW5rc2NhcGU6d2luZG93LXg9IjE5OTIiCiAgICAgaW5rc2NhcGU6d2luZG93LWhlaWdodD0iMTQwMyIKICAgICBpbmtzY2FwZTp3aW5kb3ctd2lkdGg9IjI0ODgiCiAgICAgaW5rc2NhcGU6Z3VpZGUtYmJveD0idHJ1ZSIKICAgICBzaG93Z3VpZGVzPSJ0cnVlIgogICAgIHVuaXRzPSJweCIKICAgICBzaG93Z3JpZD0idHJ1ZSIKICAgICBpbmtzY2FwZTpkb2N1bWVudC1yb3RhdGlvbj0iMCIKICAgICBpbmtzY2FwZTpjdXJyZW50LWxheWVyPSJsYXllcjYiCiAgICAgaW5rc2NhcGU6ZG9jdW1lbnQtdW5pdHM9InB4IgogICAgIGlua3NjYXBlOmN5PSIyOTguNjY2NjciCiAgICAgaW5rc2NhcGU6Y3g9IjI0NC4zMzMzMyIKICAgICBpbmtzY2FwZTp6b29tPSIxLjUiCiAgICAgaW5rc2NhcGU6cGFnZXNoYWRvdz0iMiIKICAgICBpbmtzY2FwZTpwYWdlb3BhY2l0eT0iMC4wIgogICAgIGJvcmRlcm9wYWNpdHk9IjEuMCIKICAgICBib3JkZXJjb2xvcj0iIzY2NjY2NiIKICAgICBwYWdlY29sb3I9IiNmZmZmZmYiCiAgICAgaWQ9ImJhc2UiCiAgICAgaW5rc2NhcGU6c2hvd3BhZ2VzaGFkb3c9IjIiCiAgICAgaW5rc2NhcGU6cGFnZWNoZWNrZXJib2FyZD0iMCIKICAgICBpbmtzY2FwZTpkZXNrY29sb3I9IiNkMWQxZDEiPgogICAgPGlua3NjYXBlOmdyaWQKICAgICAgIGVtcHNwYWNpbmc9IjQiCiAgICAgICBpZD0iZ3JpZDEwIgogICAgICAgdHlwZT0ieHlncmlkIiAvPgogICAgPHNvZGlwb2RpOmd1aWRlCiAgICAgICBpbmtzY2FwZTpjb2xvcj0icmdiKDAsMCwyNTUpIgogICAgICAgaW5rc2NhcGU6bG9ja2VkPSJmYWxzZSIKICAgICAgIGlua3NjYXBlOmxhYmVsPSJiYXNlbGluZSIKICAgICAgIGlkPSJndWlkZTg2MSIKICAgICAgIG9yaWVudGF0aW9uPSIwLDEiCiAgICAgICBwb3NpdGlvbj0iNDQ3Ljk5OTk5LDY0IiAvPgogIDwvc29kaXBvZGk6bmFtZWR2aWV3PgogIDxtZXRhZGF0YQogICAgIGlkPSJtZXRhZGF0YTUiPgogICAgPHJkZjpSREY+CiAgICAgIDxjYzpXb3JrCiAgICAgICAgIHJkZjphYm91dD0iIj4KICAgICAgICA8ZGM6Zm9ybWF0PmltYWdlL3N2Zyt4bWw8L2RjOmZvcm1hdD4KICAgICAgICA8ZGM6dHlwZQogICAgICAgICAgIHJkZjpyZXNvdXJjZT0iaHR0cDovL3B1cmwub3JnL2RjL2RjbWl0eXBlL1N0aWxsSW1hZ2UiIC8+CiAgICAgICAgPGRjOnRpdGxlPmFyWGl2PC9kYzp0aXRsZT4KICAgICAgICA8Y2M6bGljZW5zZQogICAgICAgICAgIHJkZjpyZXNvdXJjZT0iaHR0cDovL3NjcmlwdHMuc2lsLm9yZy9PRkwiIC8+CiAgICAgICAgPGRjOnN1YmplY3Q+CiAgICAgICAgICA8cmRmOkJhZz4KICAgICAgICAgICAgPHJkZjpsaT5hclhpdjwvcmRmOmxpPgogICAgICAgICAgPC9yZGY6QmFnPgogICAgICAgIDwvZGM6c3ViamVjdD4KICAgICAgPC9jYzpXb3JrPgogICAgICA8Y2M6TGljZW5zZQogICAgICAgICByZGY6YWJvdXQ9Imh0dHA6Ly9zY3JpcHRzLnNpbC5vcmcvT0ZMIj4KICAgICAgICA8Y2M6cGVybWl0cwogICAgICAgICAgIHJkZjpyZXNvdXJjZT0iaHR0cDovL3NjcmlwdHMuc2lsLm9yZy9wdWIvT0ZML1JlcHJvZHVjdGlvbiIgLz4KICAgICAgICA8Y2M6cGVybWl0cwogICAgICAgICAgIHJkZjpyZXNvdXJjZT0iaHR0cDovL3NjcmlwdHMuc2lsLm9yZy9wdWIvT0ZML0Rpc3RyaWJ1dGlvbiIgLz4KICAgICAgICA8Y2M6cGVybWl0cwogICAgICAgICAgIHJkZjpyZXNvdXJjZT0iaHR0cDovL3NjcmlwdHMuc2lsLm9yZy9wdWIvT0ZML0VtYmVkZGluZyIgLz4KICAgICAgICA8Y2M6cGVybWl0cwogICAgICAgICAgIHJkZjpyZXNvdXJjZT0iaHR0cDovL3NjcmlwdHMuc2lsLm9yZy9wdWIvT0ZML0Rlcml2YXRpdmVXb3JrcyIgLz4KICAgICAgICA8Y2M6cmVxdWlyZXMKICAgICAgICAgICByZGY6cmVzb3VyY2U9Imh0dHA6Ly9zY3JpcHRzLnNpbC5vcmcvcHViL09GTC9Ob3RpY2UiIC8+CiAgICAgICAgPGNjOnJlcXVpcmVzCiAgICAgICAgICAgcmRmOnJlc291cmNlPSJodHRwOi8vc2NyaXB0cy5zaWwub3JnL3B1Yi9PRkwvQXR0cmlidXRpb24iIC8+CiAgICAgICAgPGNjOnJlcXVpcmVzCiAgICAgICAgICAgcmRmOnJlc291cmNlPSJodHRwOi8vc2NyaXB0cy5zaWwub3JnL3B1Yi9PRkwvU2hhcmVBbGlrZSIgLz4KICAgICAgICA8Y2M6cmVxdWlyZXMKICAgICAgICAgICByZGY6cmVzb3VyY2U9Imh0dHA6Ly9zY3JpcHRzLnNpbC5vcmcvcHViL09GTC9EZXJpdmF0aXZlUmVuYW1pbmciIC8+CiAgICAgICAgPGNjOnJlcXVpcmVzCiAgICAgICAgICAgcmRmOnJlc291cmNlPSJodHRwOi8vc2NyaXB0cy5zaWwub3JnL3B1Yi9PRkwvQnVuZGxpbmdXaGVuU2VsbGluZyIgLz4KICAgICAgPC9jYzpMaWNlbnNlPgogICAgPC9yZGY6UkRGPgogIDwvbWV0YWRhdGE+CiAgPGcKICAgICBpbmtzY2FwZTpsYWJlbD0iaWNvbiIKICAgICBpZD0ibGF5ZXI2IgogICAgIGlua3NjYXBlOmdyb3VwbW9kZT0ibGF5ZXIiPgogICAgPGcKICAgICAgIHRyYW5zZm9ybT0ibWF0cml4KDEuNTQ5OTk5OCwwLDAsLTEuNTQ5OTk5OCwtMTIzLjE5OTM2LDU1My41OTk2NikiCiAgICAgICBpZD0iZzQiCiAgICAgICBzdHlsZT0iZmlsbDpjdXJyZW50Q29sb3I7c3Ryb2tlLXdpZHRoOjAuNjQ1MTYxIj4KICAgICAgPHBhdGgKICAgICAgICAgZmlsbD0iY3VycmVudENvbG9yIgogICAgICAgICBkPSJtIDExOS42NSwzNTEuOTk2IGMgLTUuODQ5NjEsMC4xMzQ3NyAtMTEuMTk0MywtMy4yOTg4MyAtMTMuNTAyLC04LjY3NTc4IC0yLjE5NjI5LC01LjI3MDUxIC0wLjYxOTE0LC04Ljk2NjggNC4xOTcyNywtMTUuODY1MiA3LjA1NDY5LC0xMC4zNzk5IDc4LjgyNDIsLTk2LjU2MjUgNzguODI0MiwtOTYuNTYyNSBsIC0xNS44ODI4LC0xNC44NjMzIGMgLTEzLjM4MDksLTEzLjM3NzkgLTEzLjk1NjEsLTMxLjMzMyAtMS41MDk3NywtNDMuNzc1NCBsIDE4LjQ5MjIsLTE3LjYxMzMgLTUxLjU5NzcsLTYzLjM3NyBjIC00LjAwNTg2LC00LjI2NzU4IC02LjQ4NTM1LC0xMS43NTU5IC00LjI0ODA1LC0xNy4xMzA5IDIuMjc4MzIsLTUuNTM2MTMgNy42OTcyNywtOS4xMjg5MSAxMy42ODM2LC05LjA3MDMxIDMuODMzOTgsMC4wOTU3IDcuNDMyNjIsMS44NzQwMiA5LjgzNzg5LDQuODYxMzMgbCA2MS4zNjkxLDU3LjA1NjYgOTQuNTc2MiwtOTAuMDcwMyBjIDMuMTk0MzQsLTMuMDgzOTggNy40NDMzNiwtNC44Mzk4NCAxMS44ODI4LC00LjkxMDE2IDEuNjA0NDksMC4wMDM5IDMuMTk4MjQsMC4yNDUxMTcgNC43MzI0MiwwLjcxNDg0NCA1Ljc3OTMsMS44MDU2NiAxMC4yNDksNi40MTc5NyAxMS44NzExLDEyLjI1MiAxLjI5OTgsNS40NzM2MyAtMC4yNzYzNywxMS4yMzM0IC00LjE4MTY0LDE1LjI4MzIgbCAtODMuMDg1OSwxMDAuMDExOTk2IDE0Ljg3ODksMTMuODM0IGMgMTEuMDk1NywxMC4wMDI5IDExLjE1NDMsMjcuMzkwNiAwLjEyNjk1LDM3LjQ2ODggbCAtMTYuMjk0OSwxNS42MzA5IDU2LjI1NTksNjYuNDQzNCAwLjA3NDIsMC4wODU5IDAuMDY2NCwwLjA4OTkgYyA1LjAyNzM0LDYuNTMxMjUgNy40MzE2NCwxMS41NjE1IDQuODM5ODQsMTcuOTM5NSAtMy4xMzM3OSw1Ljk2ODc1IC04LjY5NzI3LDEwLjI5IC0xNS4yNTU5LDExLjg1MTYgLTAuNjc2NzYsMC4wOTA4IC0xLjM1OTM4LDAuMTM1NzQgLTIuMDQyOTcsMC4xMzY3MSBsIC0wLjAwNCwtMC4wMTE3IGMgLTQuNDI4NzEsLTAuMjcwNTEgLTguNjEwMzUsLTIuMTMwODYgLTExLjc3NTQsLTUuMjQwMjMgbCAtMC4xMzA4NiwtMC4xMDc0MyAtMC4xMjMwNCwtMC4xMTEzMiAtNjUuMjA3LC01OS4xMjcgLTg5Ljg5NjUsODYuMjQwMiBjIDAsMCAtNS4zMzM5OCw2LjQ3NzU0IC0xMC45NzA3LDYuNjExMzMgeiBtIDE3OC4xMDQsLTMzLjA0MSBjIDAuNDc4NTIsLTAuMDAyIDAuOTU3MDMsLTAuMDMzMiAxLjQzMTY0LC0wLjA5NTcgNC44NDI3NywtMS4zMzMwMSA4Ljk1NjA1LC00LjU0MDA0IDExLjQzMTYsLTguOTEwMTYgMS40NDkyMiwtMy41NjI1IDEuMDAyOTMsLTYuNDU3MDMgLTQuMTk3MjcsLTEzLjIxNDggbCAtNTYuMDU4NiwtNjYuMjE4OCAtMjYuMzc1LDI1LjMwMjcgNjQuOTU1MSw1OC45MDYyIGMgMi4zMzg4NywyLjQxNTA0IDUuNDY0ODQsMy45MTExMyA4LjgxMjUsNC4yMTY4IHYgMC4wMTM3IHogTSAxOTIuNDM2LDIyNy40MDIgMzM0LjQ0Niw1Ny4yNDQgYyAyLjc4NzExLC0zLjQ4OTI2IDQuNTI5MywtNi45Nzk0OSAzLjM0MTgsLTEwLjkxMjEgLTEuMTYxMTMsLTQuMzAyNzMgLTQuNDM0NTcsLTcuNzE3NzcgLTguNjg1NTUsLTkuMDU2NjQgLTEuMDgxMDUsLTAuMzMzOTg0IC0yLjIwNTA4LC0wLjUwMzkwNiAtMy4zMzU5NCwtMC41MDU4NTkgLTMuMjA4MDEsMC4wNzYxNyAtNi4yNjk1MywxLjM1NjQ1IC04LjU3NjE3LDMuNTg3ODkgbCAtMTQyLjAzMywxMzUuMjg0OTk5IGMgLTExLjE3MTksMTEuMTcxOSAtOS40ODI0MiwyNi4wMTk1IDEuMzkyNTgsMzYuODk0NSB6IgogICAgICAgICBpZD0icGF0aDIiCiAgICAgICAgIHN0eWxlPSJmaWxsOmN1cnJlbnRDb2xvcjtzdHJva2Utd2lkdGg6MC40MTYyMzMiIC8+CiAgICA8L2c+CiAgPC9nPgo8L3N2Zz4K" width="18" height="21" alt="">Paper</a>
+    </div>
+
+    <figure class="teaser">
+      <div class="figcard"><a class="full-figure" href="assets/teaser.png" title="View full-size figure"><img src="assets/teaser.png" width="2600" height="1007" alt="MaD-WAM overview: one shared model takes observed video and an instruction and produces future video and actions. Three modes share one decoding mechanism: joint generation, forward dynamics with actions given, and inverse dynamics with future video given."></a></div>
+      <div class="teaser-mobile">
+        <a class="teaser-slice full-figure" href="assets/teaser.png" aria-label="View full teaser: one shared model for video and actions"><img src="assets/teaser.png" width="2600" height="1007" alt=""></a>
+        <a class="teaser-slice full-figure" href="assets/teaser.png" aria-label="View full teaser: the three decoding modes"><img src="assets/teaser.png" width="2600" height="1007" alt=""></a>
+      </div>
+      <figcaption>Three generation modes share one Transformer. Gray regions mark masked targets. The columns show successive decoding steps.</figcaption>
+    </figure>
+
+  </div>
+</header>
+
+<section id="realworld">
+  <div class="wrap">
+    <h2>Real-world robot control</h2>
+    <p class="narrow">Two Franka arms complete each task in sequence. The success rates compare MaD-WAM with π₀.₅ over 30 trials per method and task. Both methods train on the same 100 successful demonstrations per task.</p>
+    <div class="grid2">
+      <article class="panel demo-card">
+        <h3>Cube-in-Cup</h3>
+        <video width="1920" height="1080" controls playsinline muted preload="none" poster="assets/cube-in-cup-rtc.jpg" src="assets/cube-in-cup-rtc-8x.mp4" aria-label="Cube-in-Cup with real-time chunking, 8× speed"><a href="assets/cube-in-cup-rtc-8x.mp4">Open the Cube-in-Cup video</a></video>
+        <p class="demo-meta"><span><strong>93.3%</strong> MaD-WAM · 83.3% π₀.₅</span><span class="demo-speed">With RTC · 8×</span></p>
+        <p>The arms move the cup into position and place the cube inside.</p>
+      </article>
+      <article class="panel demo-card">
+        <h3>Pen-on-Plate</h3>
+        <video width="1920" height="1080" controls playsinline muted preload="none" poster="assets/pen-on-plate-rtc.jpg" src="assets/pen-on-plate-rtc-8x.mp4" aria-label="Pen-on-Plate with real-time chunking, 8× speed"><a href="assets/pen-on-plate-rtc-8x.mp4">Open the Pen-on-Plate video</a></video>
+        <p class="demo-meta"><span><strong>83.3%</strong> MaD-WAM · 76.7% π₀.₅</span><span class="demo-speed">With RTC · 8×</span></p>
+        <p>The arms uncover the plate, place the pen, and replace the lid.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="results">
+  <div class="wrap">
+    <h2>Simulation results</h2>
+
+    <article class="result-block" id="cogen">
+      <h3>Joint generation for robot control</h3>
+      <p>MaD-WAM generates video and actions jointly, executes an action prefix, and replans from new observations.</p>
+      <div class="highlights">
+        <p><strong>98.1%</strong> Average success across four LIBERO suites</p>
+        <p><strong>0.846</strong> Policy coverage on randomized-goal Push-T</p>
+      </div>
+      <p class="cap">A green border marks a panel when the policy completes its task.</p>
+      <div class="sim-rollouts">
+        <figure>
+          <video width="1376" height="560" controls muted playsinline loop preload="none" poster="assets/libero-policy.jpg" src="assets/libero-policy.mp4?v=2" aria-label="LIBERO-Long policy rollouts"><a href="assets/libero-policy.mp4?v=2">Open the LIBERO-Long video</a></video>
+          <figcaption><b>LIBERO-Long.</b> One rollout for each of the ten tasks.</figcaption>
+        </figure>
+        <figure>
+          <video width="800" height="800" controls muted playsinline loop preload="none" poster="assets/pusht-policy.jpg" src="assets/pusht-policy.mp4?v=2" aria-label="Push-T policy rollouts"><a href="assets/pusht-policy.mp4?v=2">Open the Push-T video</a></video>
+          <figcaption><b>Push-T.</b> Nine episodes with different starting positions and goals.</figcaption>
+        </figure>
+      </div>
+      <details class="result-tables">
+        <summary>Policy results and decoding budgets</summary>
+        <div class="panel" style="margin-top:18px">
+          <h3>LIBERO policy success (%)</h3>
+          <p class="cap">Co-generation used as a closed-loop policy. Shaded rows generate actions with discrete diffusion.</p>
+          <div class="tablewrap"><table id="libero"></table></div>
+          <p class="note">Baseline numbers follow the protocols of their sources. MaD-WAM reports mean ± standard error. * retrained by the SUAVE authors. † average recomputed from reported suite scores. DDVLA reports best-seed scores.</p>
+        </div>
+        <div class="grid2">
+          <div class="panel">
+            <h3>Push-T policy</h3>
+            <p class="cap">Mean maximum normalized goal coverage, higher is better.</p>
+            <div class="bars" id="pusht"></div>
+            <p class="note">† published in GPC, Table II.</p>
+          </div>
+          <div class="panel">
+            <h3>Decoding steps</h3>
+            <p class="cap">Co-generation policy performance against the number of decoding steps.</p>
+            <div class="tablewrap"><table>
+              <thead><tr><th>Decoding steps</th><th>2</th><th>4</th><th>8</th><th>12</th><th>16</th></tr></thead>
+              <tbody>
+                <tr><td>LIBERO-Long (%)</td><td>95.6</td><td>95.6</td><td class="best">97.0</td><td>96.4</td><td>96.0</td></tr>
+                <tr><td>Push-T score</td><td>0.835</td><td class="best">0.846</td><td>0.826</td><td>0.829</td><td>0.827</td></tr>
+              </tbody></table></div>
+            <p class="note">Two steps already come within 1.4 points and 0.011 of the best setting.</p>
+          </div>
+        </div>
+      </details>
+    </article>
+
+    <article class="result-block" id="fd">
+      <h3>Forward dynamics for predicting the effect of actions</h3>
+      <div class="highlights">
+        <p><strong>0.621 → 0.720</strong> Push-T planning coverage with world-model ranking</p>
+        <p><strong>0.0176</strong> MAE between imagined and simulator policy scores</p>
+      </div>
+      <div class="result-tables">
+        <h4>Planning and policy evaluation results</h4>
+        <div class="grid2">
+      <div class="panel">
+        <h3>Planning with the forward dynamics mode</h3>
+        <p class="cap">A frozen diffusion policy proposes action candidates; the world model picks one. Coverage, higher is better.</p>
+        <div class="bars" id="plan"></div>
+        <p class="note">The simulator oracle ranks candidates using true simulated outcomes.</p>
+      </div>
+      <div class="panel">
+        <h3>Policy evaluation with the forward dynamics mode</h3>
+        <p class="cap">Mean absolute error between imagined and simulator mean coverage scores across ten policies. Lower is better.</p>
+        <div class="bars" id="mae"></div>
+      </div>
+        </div>
+      </div>
+    </article>
+
+    <article class="result-block" id="id">
+      <h3>Inverse dynamics for reconstructing actions from video</h3>
+      <p>MaD-WAM infers actions from recorded video. We replay those actions in the simulator from the recorded initial state and compare the resulting trajectories.</p>
+      <div class="result-tables">
+        <h4>Inverse-dynamics results</h4>
+        <div class="grid2 id-tables">
+          <div class="panel">
+            <h3>Inverse dynamics on LIBERO-Long</h3>
+            <p class="cap">Predicted actions are replayed in the simulator; mean end-effector error over 32 steps. The mixed set is half policy rollouts and half perturbed-action trajectories.</p>
+            <div class="tablewrap"><table>
+              <thead><tr><th rowspan="2">Model</th><th colspan="2">Policy rollouts (423)</th><th colspan="2">Mixed (424)</th></tr>
+              <tr><th>Pos. cm ↓</th><th>Rot. ° ↓</th><th>Pos. cm ↓</th><th>Rot. ° ↓</th></tr></thead>
+              <tbody>
+                <tr><td>UVA</td><td>1.545</td><td>1.647</td><td>1.855</td><td>2.094</td></tr>
+                <tr><td>UWM</td><td>1.564</td><td>2.950</td><td>3.153</td><td>3.853</td></tr>
+                <tr class="ours"><td>MaD-WAM</td><td>1.030</td><td>1.548</td><td>1.091</td><td>1.572</td></tr>
+              </tbody></table></div>
+          </div>
+          <div class="panel">
+            <h3>Inverse dynamics on Push-T</h3>
+            <p class="cap">200 held-out clips. Errors in the simulator's 512-unit coordinates.</p>
+            <div class="tablewrap"><table>
+              <thead><tr><th>Model</th><th>Corner ↓</th><th>Pusher ↓</th><th>Block ↓</th><th>Angle ° ↓</th></tr></thead>
+              <tbody>
+                <tr><td>UVA</td><td>6.29</td><td>5.85</td><td>5.35</td><td>3.06</td></tr>
+                <tr><td>UWM</td><td>5.48</td><td>5.01</td><td>4.68</td><td>2.55</td></tr>
+                <tr class="ours"><td>MaD-WAM</td><td>1.53</td><td>1.58</td><td>1.35</td><td>0.63</td></tr>
+              </tbody></table></div>
+          </div>
+        </div>
+      </div>
+    </article>
+  </div>
+</section>
+
+<section id="async">
+  <div class="wrap">
+    <div class="eyebrow">Asynchronous control</div>
+    <h2>Real-time chunking (RTC)</h2>
+    <p class="narrow">Generating a plan takes time. If the robot keeps executing its previous plan during that time, the first actions of the new plan are already decided before it arrives. MaD-WAM simply marks those actions as given and completes the rest, using the frozen model with no extra training.</p>
+
+    <figure>
+      <div class="figcard"><a class="full-figure" href="assets/rtc_strategies.png" title="View full-size figure"><img src="assets/rtc_strategies.png" width="2600" height="1097" loading="lazy" alt="Timeline comparing naive asynchronous execution, temporal ensembling and prefix completion. Prefix completion keeps the committed actions fixed and executes only the completed suffix."></a></div>
+      <figcaption>Naive execution throws away the part of the new plan that is already in the past. Temporal ensembling blends old and new commands. Prefix completion conditions on the committed actions while generating.</figcaption>
+    </figure>
+
+    <div class="panel" style="margin-top:22px">
+      <div class="demo-top">
+        <div>
+          <h3>Success on LIBERO-Long under injected delay</h3>
+          <p class="cap" style="margin:0">At 8 passes and 16 control steps of delay, video-first reaches 82.2% success and joint decoding reaches 73.8%.</p>
+        </div>
+        <div class="seg" role="group" aria-label="Decoding budget" id="budget"></div>
+      </div>
+      <div class="chartbox"><div class="chart" id="chart"></div></div>
+      <p class="rtc-axis-label">Takeover delay (control steps at 20 Hz)</p>
+      <label class="delay-control">Read values at <select id="delay" aria-label="Takeover delay in control steps"></select> control steps</label>
+      <div class="readout" id="readout"></div>
+      <p class="note" id="chartnote"></p>
+    </div>
+
+  </div>
+</section>
+
+<section id="method">
+  <div class="wrap">
+    <h2>Method</h2>
+    <p class="narrow">MaD-WAM represents context, future video, and actions in a shared discrete sequence. Each generation mode specifies which tokens are supplied, which are completed, and how the target tokens can attend to the supplied information.</p>
+    <div class="modes">
+      <div class="mode"><h3>Joint generation</h3><p>Complete future video and actions together. The two target streams can attend to each other.</p></div>
+      <div class="mode"><h3>Forward dynamics</h3><p>Supply actions and complete the future video conditioned on them.</p></div>
+      <div class="mode"><h3>Inverse dynamics</h3><p>Supply future video and complete the corresponding actions.</p></div>
+    </div>
+    <figure>
+      <div class="figcard"><a class="full-figure" href="assets/architecture.png" title="View full-size figure"><img src="assets/architecture.png" width="2600" height="983" alt="Architecture: text, video and action tokenizers produce a clean sequence; random target masking corrupts it; a shared Transformer predicts the tokens. A shared Transformer completes the masked video and action tokens under three conditioning configurations."></a></div>
+      <figcaption>A frozen Cosmos tokenizer turns each camera stream into discrete codes, actions are quantized into 256 bins per dimension, and a shared Transformer initialized from Lumos-1 predicts the masked tokens. Token counts and masks are schematic.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section id="bibtex">
+  <div class="wrap narrow">
+    <div class="bibhead">
+      <div><div class="eyebrow">Citation</div><h2 style="margin-bottom:0">BibTeX</h2></div>
+      <button class="pill" id="copy">Copy</button>
+    </div>
+<pre id="bib">@misc{yu2026madwam,
+  title         = {MaD-WAM: Unified Masked Discrete World-Action Modeling},
+  author        = {Heng Yu and Alan Zhang and David D. Yuan and Juze Zhang and Ehsan Adeli},
+  year          = {2026},
+  eprint        = {2612.07090},
+  archivePrefix = {arXiv},
+  primaryClass  = {cs.RO},
+  url           = {https://arxiv.org/abs/2612.07090}
+}</pre>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">MaD-WAM · <a href="https://arxiv.org/abs/2612.07090">arXiv:2612.07090</a></div>
+</footer>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+
+  if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    const simulationPlayback = new IntersectionObserver(entries => {
+      for (const {target: video, intersectionRatio} of entries) {
+        if (intersectionRatio >= 0.5) {
+          video.play().catch(() => {}); // Native controls remain available if autoplay is blocked.
+        } else {
+          video.pause();
+        }
+      }
+    }, {threshold: 0.5});
+    document.querySelectorAll('.sim-rollouts video').forEach(video => simulationPlayback.observe(video));
+  }
+
+  /* ---------- tables and bars ---------- */
+  const LIBERO = [
+    ['DP', 78.3, 92.5, 68.3, 50.5, '72.4'], ['OpenVLA', 84.7, 88.4, 79.2, 53.7, '76.5'],
+    ['CoT-VLA', 87.5, 91.6, 87.6, 69.0, '83.9†'], ['UWM*', 84.0, 84.4, 87.4, 84.0, '85.0'],
+    ['UniVLA', 94.2, 97.2, 92.4, 91.8, '93.9'], ['π0.5', 98.8, 98.2, 98.0, 92.4, '96.9'],
+    ['DDVLA', 97.2, 99.4, 96.8, 92.2, '96.4', 'dd'], ['dVLA', 97.4, 97.9, 98.2, 92.2, '96.4', 'dd'],
+    ['SUAVE', 90.6, 99.4, 98.0, 95.4, '95.9', 'dd'], ['MMaDA-VLA', 98.8, 99.8, 98.0, 95.2, '98.0', 'dd'],
+  ];
+  const OURS = ['MaD-WAM', [97.8, 0.9], [99.2, 0.6], [98.2, 1.2], [97.0, 1.0], [98.1, 0.5]];
+  const best = [98.8, 99.8, 98.2, 97.0];
+  $('libero').innerHTML = '<thead><tr><th>Method</th><th>Spatial</th><th>Object</th><th>Goal</th><th>Long</th><th>Avg.</th></tr></thead><tbody>' +
+    LIBERO.map(r => `<tr class="${r[6] || ''}"><td>${r[0]}</td>${[1, 2, 3, 4].map(i => `<td class="${r[i] === best[i - 1] ? 'best' : ''}">${r[i].toFixed(1)}</td>`).join('')}<td>${r[5]}</td></tr>`).join('') +
+    `<tr class="ours dd"><td>${OURS[0]}</td>${OURS.slice(1).map(v => `<td>${v[0].toFixed(1)} <span class="se">±${v[1].toFixed(1)}</span></td>`).join('')}</tr></tbody>`;
+
+  function bars(id, rows, max, digits) {
+    $(id).innerHTML = rows.map(([name, v, kind]) =>
+      `<div class="bar ${kind || ''}"><span class="name" title="${name}">${name}</span><span class="track"><span class="fill" style="display:block;width:${Math.min(100, v / max * 100).toFixed(1)}%"></span></span><span class="val">${v.toFixed(digits)}</span></div>`).join('');
+  }
+  bars('pusht', [['Diffusion Policy†', .642], ['V-GPS†', .620], ['LaDi-WM†', .683], ['DreamerV3 (GPC adapt.)†', .649], ['GPC-RANK†', .739], ['UVA', .760], ['MaD-WAM', .846, 'ours']], 1, 3);
+  bars('plan', [['No world model', .621], ['UVA', .641], ['GPC', .709], ['DriftWorld', .743], ['MaD-WAM', .720, 'ours'], ['Simulator oracle', .756, 'oracle']], 1, 3);
+  bars('mae', [['UVA', .1350], ['GPC', .0562], ['WorldGym', .0251], ['DriftWorld', .0196], ['MaD-WAM', .0176, 'ours']], .14, 4);
+
+  /* ---------- delay chart ---------- */
+  const DELAYS = [0, 4, 8, 12, 16];
+  const SERIES = [
+    { key: 'naive', label: 'Naive', color: '#9099A5' },
+    { key: 'te', label: 'Temporal ensembling', color: '#548D83' },
+    { key: 'pj', label: 'Prefix completion (joint)', color: '#215F9A' },
+    { key: 'pv', label: 'Prefix completion (video-first)', color: '#215F9A', dash: true },
+  ];
+  const RTC = {
+    2:  { q: 4,  naive: [95.6, 91.4, 83.8, 63.0, 54.6], te: [95.6, 89.8, 85.0, 59.8, 54.8], pj: [95.6, 96.2, 88.8, 77.6, 63.4], pv: [95.0, 95.8, 92.6, 87.2, 76.8] },
+    4:  { q: 8,  naive: [95.6, 95.8, 92.2, 78.2, 59.8], te: [95.6, 95.4, 87.4, 70.8, 61.0], pj: [95.6, 96.2, 95.0, 86.4, 71.4], pv: [95.6, 96.0, 94.6, 88.4, 80.2] },
+    8:  { q: 12, naive: [97.0, 96.4, 92.6, 80.4, 64.6], te: [97.0, 96.2, 90.0, 80.2, 65.0], pj: [97.0, 96.2, 95.2, 88.0, 73.8], pv: [96.8, 96.6, 95.4, 91.6, 82.2] },
+    12: { q: 16, naive: [96.4, 96.0, 92.8, 81.0, 65.8], te: [96.4, 96.0, 91.0, 80.4, 66.0], pj: [96.4, 96.2, 95.4, 89.6, 74.4], pv: [96.6, 96.4, 96.0, 92.2, 84.4] },
+  };
+  let budget = 8, hover = DELAYS.length - 1;
+  const delaySelect = $('delay');
+  delaySelect.innerHTML = DELAYS.map(d => `<option value="${d}">${d}</option>`).join('');
+  delaySelect.addEventListener('change', () => {
+    hover = DELAYS.indexOf(Number(delaySelect.value));
+    drawChart();
+  });
+  function drawChart() {
+    const W = $('chart').clientWidth, H = Math.max(245, Math.round(W * 0.42));
+    const L = 66, R = 18, T = 18, B = 32;
+    const x = d => L + (d / 16) * (W - L - R);
+    const y = v => T + (100 - v) / 50 * (H - T - B);
+    const P = RTC[budget];
+    let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Success rate against takeover delay for ${budget} decoding steps">`;
+    s += `<rect x="${x(0)}" y="${T}" width="${x(P.q) - x(0)}" height="${H - T - B}" fill="#E8872A" opacity=".08"/>`;
+    for (const v of [50, 60, 70, 80, 90, 100]) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="currentColor" opacity=".12"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="16" fill="currentColor" opacity=".9">${v}</text>`;
+    for (const d of DELAYS) s += `<text x="${x(d)}" y="${H - B + 18}" text-anchor="middle" font-size="16" fill="currentColor" opacity=".9">${d}</text>`;
+    s += `<text transform="translate(18 ${(T + H - B) / 2}) rotate(-90)" text-anchor="middle" font-size="17" fill="currentColor">Success rate (%)</text>`;
+    s += `<line x1="${x(P.q)}" x2="${x(P.q)}" y1="${T}" y2="${H - B}" stroke="#BF8B5C" stroke-dasharray="4 4" stroke-width="1.3"/>`;
+    s += `<line x1="${x(DELAYS[hover])}" x2="${x(DELAYS[hover])}" y1="${T}" y2="${H - B}" stroke="currentColor" opacity=".35"/>`;
+    for (const se of SERIES) {
+      const pts = P[se.key].map((v, i) => `${x(DELAYS[i]).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+      s += `<polyline points="${pts}" fill="none" stroke="${se.color}" stroke-width="${se.key[0] === 'p' ? 2.6 : 2}" ${se.dash ? 'stroke-dasharray="7 5"' : ''} stroke-linejoin="round"/>`;
+      P[se.key].forEach((v, i) => {
+        const cx = x(DELAYS[i]), cy = y(v), big = i === hover ? 1.5 : 0;
+        s += se.dash ? `<rect x="${cx - 4 - big}" y="${cy - 4 - big}" width="${8 + 2 * big}" height="${8 + 2 * big}" fill="#fff" stroke="${se.color}" stroke-width="1.8"/>`
+                     : `<circle cx="${cx}" cy="${cy}" r="${4 + big}" fill="${se.color}"/>`;
+      });
+    }
+    s += `<rect id="hit" x="${L - 10}" y="${T}" width="${W - L - R + 20}" height="${H - T - B}" fill="transparent"/></svg>`;
+    $('chart').innerHTML = s;
+    $('readout').innerHTML = SERIES.map(se => `<div><span class="swatch${se.dash ? ' dash' : ''}" style="border-color:${se.color}"></span>${se.label}<b>${P[se.key][hover].toFixed(1)}%</b></div>`).join('');
+    delaySelect.value = DELAYS[hover];
+    $('chartnote').textContent = `The vertical dashed line at ${P.q} control steps is an approximate timing reference based on measured joint-decoding latency. The shaded region requires waiting under this approximation. Longer delays keep the robot moving but use older observations.`;
+    const hit = document.getElementById('hit');
+    const move = e => {
+      const r = hit.getBoundingClientRect(), cx = (e.touches ? e.touches[0].clientX : e.clientX);
+      const frac = (cx - r.left) / r.width, i = Math.max(0, Math.min(4, Math.round(frac * 4)));
+      if (i !== hover) { hover = i; drawChart(); }
+    };
+    hit.addEventListener('mousemove', move); hit.addEventListener('touchstart', move, { passive: true }); hit.addEventListener('touchmove', move, { passive: true });
+  }
+  $('budget').innerHTML = [2, 4, 8, 12].map(b => `<button data-b="${b}" aria-pressed="${b === budget}">${b} steps</button>`).join('');
+  $('budget').querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+    budget = +b.dataset.b;
+    $('budget').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', x === b));
+    drawChart();
+  }));
+  drawChart();
+  let chartWidth = $('chart').clientWidth;
+  new ResizeObserver(() => {
+    const width = $('chart').clientWidth;
+    if (width !== chartWidth) {
+      chartWidth = width;
+      drawChart();
+    }
+  }).observe($('chart'));
+
+  /* ---------- copy bibtex ---------- */
+  $('copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('bib').textContent); $('copy').textContent = 'Copied'; }
+    catch { $('copy').textContent = 'Select and copy'; }
+    setTimeout(() => $('copy').textContent = 'Copy', 1600);
+  });
+})();
+</script>
+</body>
+</html>
