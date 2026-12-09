@@ -392,7 +392,7 @@
   <div class="wrap">
     <div class="eyebrow">Asynchronous control</div>
     <h2>Real-time chunking (RTC)</h2>
-    <p class="narrow">Generating a plan takes time. If the robot keeps executing its previous plan during that time, the first actions of the new plan are already decided before it arrives. MaD-WAM simply marks those actions as given and completes the rest, using the frozen model with no extra training.</p>
+    <p class="narrow">For real-time chunking, MaD-WAM keeps scheduled actions from the previous chunk as a fixed prefix. It conditions on that prefix and the latest observation to predict the remaining actions. This <strong>prefix completion</strong> reuses the frozen model’s masked-token training, so it requires no RTC-specific training.</p>
 
     <figure>
       <div class="figcard"><a class="full-figure" href="assets/rtc_strategies.png" title="View full-size figure"><img src="assets/rtc_strategies.png" width="2600" height="1097" loading="lazy" alt="Timeline comparing naive asynchronous execution, temporal ensembling and prefix completion. Prefix completion keeps the committed actions fixed and executes only the completed suffix."></a></div>
