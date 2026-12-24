@@ -214,10 +214,10 @@
 <nav>
   <div class="wrap">
     <a class="brand" href="#abstract">MaD-WAM</a>
-    <a class="link" href="#realworld">Real robot</a>
+    <a class="link" href="#method">Method</a>
     <a class="link" href="#results">Results</a>
     <a class="link" href="#async">RTC</a>
-    <a class="link" href="#method">Method</a>
+    <a class="link" href="#realworld">Real robot</a>
     <a class="link" href="#bibtex">Cite</a>
   </div>
 </nav>
@@ -256,24 +256,19 @@
   </div>
 </header>
 
-<section id="realworld">
+<section id="method">
   <div class="wrap">
-    <h2>Real-world robot control</h2>
-    <p class="narrow">Two Franka arms complete each task in sequence. The success rates compare MaD-WAM with π₀.₅ over 30 trials per method and task. Both methods train on the same 100 successful demonstrations per task.</p>
-    <div class="grid2">
-      <article class="panel demo-card">
-        <h3>Cube-in-Cup</h3>
-        <video width="1920" height="1080" controls playsinline muted preload="none" poster="assets/cube-in-cup-rtc.jpg" src="assets/cube-in-cup-rtc-8x.mp4" aria-label="Cube-in-Cup with real-time chunking, 8× speed"><a href="assets/cube-in-cup-rtc-8x.mp4">Open the Cube-in-Cup video</a></video>
-        <p class="demo-meta"><span><strong>93.3%</strong> MaD-WAM · 83.3% π₀.₅</span><span class="demo-speed">With RTC · 8×</span></p>
-        <p>The arms move the cup into position and place the cube inside.</p>
-      </article>
-      <article class="panel demo-card">
-        <h3>Pen-on-Plate</h3>
-        <video width="1920" height="1080" controls playsinline muted preload="none" poster="assets/pen-on-plate-rtc.jpg" src="assets/pen-on-plate-rtc-8x.mp4" aria-label="Pen-on-Plate with real-time chunking, 8× speed"><a href="assets/pen-on-plate-rtc-8x.mp4">Open the Pen-on-Plate video</a></video>
-        <p class="demo-meta"><span><strong>83.3%</strong> MaD-WAM · 76.7% π₀.₅</span><span class="demo-speed">With RTC · 8×</span></p>
-        <p>The arms uncover the plate, place the pen, and replace the lid.</p>
-      </article>
+    <h2>Method</h2>
+    <p class="narrow">MaD-WAM represents context, future video, and actions in a shared discrete sequence. Each generation mode specifies which tokens are supplied, which are completed, and how the target tokens can attend to the supplied information.</p>
+    <div class="modes">
+      <div class="mode"><h3>Joint generation</h3><p>Complete future video and actions together. The two target streams can attend to each other.</p></div>
+      <div class="mode"><h3>Forward dynamics</h3><p>Supply actions and complete the future video conditioned on them.</p></div>
+      <div class="mode"><h3>Inverse dynamics</h3><p>Supply future video and complete the corresponding actions.</p></div>
     </div>
+    <figure>
+      <div class="figcard"><a class="full-figure" href="assets/architecture.png" title="View full-size figure"><img src="assets/architecture.png" width="2600" height="983" alt="Architecture: text, video and action tokenizers produce a clean sequence; random target masking corrupts it; a shared Transformer predicts the tokens. A shared Transformer completes the masked video and action tokens under three conditioning configurations."></a></div>
+      <figcaption>A frozen Cosmos tokenizer turns each camera stream into discrete codes, actions are quantized into 256 bins per dimension, and a shared Transformer initialized from Lumos-1 predicts the masked tokens. Token counts and masks are schematic.</figcaption>
+    </figure>
   </div>
 </section>
 
@@ -417,19 +412,24 @@
   </div>
 </section>
 
-<section id="method">
+<section id="realworld">
   <div class="wrap">
-    <h2>Method</h2>
-    <p class="narrow">MaD-WAM represents context, future video, and actions in a shared discrete sequence. Each generation mode specifies which tokens are supplied, which are completed, and how the target tokens can attend to the supplied information.</p>
-    <div class="modes">
-      <div class="mode"><h3>Joint generation</h3><p>Complete future video and actions together. The two target streams can attend to each other.</p></div>
-      <div class="mode"><h3>Forward dynamics</h3><p>Supply actions and complete the future video conditioned on them.</p></div>
-      <div class="mode"><h3>Inverse dynamics</h3><p>Supply future video and complete the corresponding actions.</p></div>
+    <h2>Real-world robot control</h2>
+    <p class="narrow">Two Franka arms complete each task in sequence. The success rates compare MaD-WAM with π₀.₅ over 30 trials per method and task. Both methods train on the same 100 successful demonstrations per task.</p>
+    <div class="grid2">
+      <article class="panel demo-card">
+        <h3>Cube-in-Cup</h3>
+        <video width="1920" height="1080" controls playsinline muted preload="none" poster="assets/cube-in-cup-rtc.jpg" src="assets/cube-in-cup-rtc-8x.mp4" aria-label="Cube-in-Cup with real-time chunking, 8× speed"><a href="assets/cube-in-cup-rtc-8x.mp4">Open the Cube-in-Cup video</a></video>
+        <p class="demo-meta"><span><strong>93.3%</strong> MaD-WAM · 83.3% π₀.₅</span><span class="demo-speed">With RTC · 8×</span></p>
+        <p>The arms move the cup into position and place the cube inside.</p>
+      </article>
+      <article class="panel demo-card">
+        <h3>Pen-on-Plate</h3>
+        <video width="1920" height="1080" controls playsinline muted preload="none" poster="assets/pen-on-plate-rtc.jpg" src="assets/pen-on-plate-rtc-8x.mp4" aria-label="Pen-on-Plate with real-time chunking, 8× speed"><a href="assets/pen-on-plate-rtc-8x.mp4">Open the Pen-on-Plate video</a></video>
+        <p class="demo-meta"><span><strong>83.3%</strong> MaD-WAM · 76.7% π₀.₅</span><span class="demo-speed">With RTC · 8×</span></p>
+        <p>The arms uncover the plate, place the pen, and replace the lid.</p>
+      </article>
     </div>
-    <figure>
-      <div class="figcard"><a class="full-figure" href="assets/architecture.png" title="View full-size figure"><img src="assets/architecture.png" width="2600" height="983" alt="Architecture: text, video and action tokenizers produce a clean sequence; random target masking corrupts it; a shared Transformer predicts the tokens. A shared Transformer completes the masked video and action tokens under three conditioning configurations."></a></div>
-      <figcaption>A frozen Cosmos tokenizer turns each camera stream into discrete codes, actions are quantized into 256 bins per dimension, and a shared Transformer initialized from Lumos-1 predicts the masked tokens. Token counts and masks are schematic.</figcaption>
-    </figure>
   </div>
 </section>
 
